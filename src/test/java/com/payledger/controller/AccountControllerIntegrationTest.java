@@ -47,7 +47,7 @@ class AccountControllerIntegrationTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void cleanUp() {
-        accountRepository.deleteAll();
+        jdbcTemplate.execute("TRUNCATE TABLE ledger_entries, transactions, idempotency_keys, accounts CASCADE");
     }
 
     @Test

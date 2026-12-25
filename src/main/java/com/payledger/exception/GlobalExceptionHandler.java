@@ -38,12 +38,34 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(TransactionNotFoundException.class)
+    public ProblemDetail handleTransactionNotFound(TransactionNotFoundException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.NOT_FOUND,
+                "transaction-not-found",
+                "Transaction Not Found",
+                ex.getMessage(),
+                request
+        );
+    }
+
     @ExceptionHandler(DuplicateDocumentException.class)
     public ProblemDetail handleDuplicateDocument(DuplicateDocumentException ex, HttpServletRequest request) {
         return buildProblemDetail(
                 HttpStatus.CONFLICT,
                 "duplicate-document",
                 "Duplicate Document",
+                ex.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(TransactionAlreadyReversedException.class)
+    public ProblemDetail handleTransactionAlreadyReversed(TransactionAlreadyReversedException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.CONFLICT,
+                "transaction-already-reversed",
+                "Transaction Already Reversed",
                 ex.getMessage(),
                 request
         );
@@ -66,6 +88,28 @@ public class GlobalExceptionHandler {
                 HttpStatus.UNPROCESSABLE_ENTITY,
                 "insufficient-balance",
                 "Insufficient Balance",
+                ex.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(SameAccountTransferException.class)
+    public ProblemDetail handleSameAccountTransfer(SameAccountTransferException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "same-account-transfer",
+                "Same Account Transfer Not Allowed",
+                ex.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(InvalidTransactionOperationException.class)
+    public ProblemDetail handleInvalidTransactionOperation(InvalidTransactionOperationException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.UNPROCESSABLE_ENTITY,
+                "invalid-transaction-operation",
+                "Invalid Transaction Operation",
                 ex.getMessage(),
                 request
         );

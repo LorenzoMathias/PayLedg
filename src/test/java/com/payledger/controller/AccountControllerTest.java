@@ -8,6 +8,7 @@ import com.payledger.exception.AccountNotFoundException;
 import com.payledger.exception.DuplicateDocumentException;
 import com.payledger.exception.GlobalExceptionHandler;
 import com.payledger.service.AccountService;
+import com.payledger.service.StatementService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -44,6 +45,9 @@ class AccountControllerTest {
 
     @MockitoBean
     private AccountService accountService;
+
+    @MockitoBean
+    private StatementService statementService;
 
     @Test
     void shouldCreateAccountAndReturn201WithLocationHeader() throws Exception {

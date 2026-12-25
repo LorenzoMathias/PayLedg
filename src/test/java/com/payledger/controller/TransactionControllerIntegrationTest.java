@@ -15,6 +15,7 @@ import com.payledger.dto.WithdrawRequest;
 import com.payledger.repository.AccountRepository;
 import com.payledger.repository.LedgerEntryRepository;
 import com.payledger.repository.TransactionRepository;
+import com.payledger.service.IdempotencyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,6 +79,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
         // 3. Transfer 200.00 from Account A to Account B -> A=174.50, B=200.00
         MvcResult transferResult = mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new TransferRequest(accountA, accountB, new BigDecimal("200.00"), "Rent")
@@ -142,6 +144,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
         // Balance A = 250.00
 
         MvcResult transferResult = mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new TransferRequest(accountA, accountB, new BigDecimal("100.00"), "Split bill")
@@ -153,6 +156,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
         // Reverse TRANSFER -> A = 250.00, B = 0.00
         MvcResult reversalResult = mockMvc.perform(post("/api/v1/transactions/{id}/reverse", transferId)
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new ReverseTransactionRequest("Wrong recipient"))))
                 .andExpect(status().isCreated())
@@ -183,27 +187,31 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
                     assertThat(e.getBalanceAfter()).isEqualByComparingTo("250.00");
                 });
 
-        // Duplicate reversal of the same transfer -> 409 Conflict
-        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", transferId))
+        // Duplicate reversal of the same transfer (with a new Idempotency-Key) -> 409 Conflict
+        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", transferId)
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type", is("urn:payledger:error:transaction-already-reversed")))
                 .andExpect(jsonPath("$.status", is(409)));
 
         // Reversing a REVERSAL transaction -> 422 Unprocessable Entity
-        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", reversalId))
+        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", reversalId)
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.type", is("urn:payledger:error:invalid-transaction-operation")))
                 .andExpect(jsonPath("$.status", is(422)));
 
         // Reverse WITHDRAWAL -> A = 300.00
-        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", withdrawId))
+        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", withdrawId)
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type", is("REVERSAL")))
                 .andExpect(jsonPath("$.referenceTransactionId", is(withdrawId.toString())));
         assertThat(accountRepository.findById(accountA).orElseThrow().getBalance()).isEqualByComparingTo("300.00");
 
         // Reverse DEPOSIT -> A = 0.00
-        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", depositId))
+        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", depositId)
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey()))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type", is("REVERSAL")))
                 .andExpect(jsonPath("$.referenceTransactionId", is(depositId.toString())));
@@ -217,6 +225,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
         performDeposit(accountA, "100.00", "Deposit");
         MvcResult transferResult = mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new TransferRequest(accountA, accountB, new BigDecimal("100.00"), "Transfer")
@@ -229,7 +238,8 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
         performWithdraw(accountB, "40.00", "Spend");
 
         // Reversing the 100.00 transfer must fail with 422 Insufficient Balance
-        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", transferId))
+        mockMvc.perform(post("/api/v1/transactions/{id}/reverse", transferId)
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey()))
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.type", is("urn:payledger:error:insufficient-balance")))
                 .andExpect(jsonPath("$.status", is(422)));
@@ -246,6 +256,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
         // Insufficient balance on withdraw -> 422
         mockMvc.perform(post("/api/v1/transactions/withdraw")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new WithdrawRequest(accountA, new BigDecimal("50.01"), "Too much")
@@ -256,6 +267,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
         // Same account transfer -> 422
         mockMvc.perform(post("/api/v1/transactions/transfer")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new TransferRequest(accountA, accountA, new BigDecimal("10.00"), "Self")
@@ -270,6 +282,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
         accountRepository.save(blocked);
 
         mockMvc.perform(post("/api/v1/transactions/deposit")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new DepositRequest(accountB, new BigDecimal("10.00"), "To blocked")
@@ -280,6 +293,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
         // Non-positive amount -> 400 Validation Failed
         mockMvc.perform(post("/api/v1/transactions/deposit")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new DepositRequest(accountA, new BigDecimal("0.00"), "Zero")
@@ -300,6 +314,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
     private UUID performDeposit(UUID accountId, String amount, String description) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/transactions/deposit")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new DepositRequest(accountId, new BigDecimal(amount), description)
@@ -313,6 +328,7 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
 
     private UUID performWithdraw(UUID accountId, String amount, String description) throws Exception {
         MvcResult result = mockMvc.perform(post("/api/v1/transactions/withdraw")
+                        .header(IdempotencyService.IDEMPOTENCY_KEY_HEADER, newKey())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(
                                 new WithdrawRequest(accountId, new BigDecimal(amount), description)
@@ -327,5 +343,9 @@ class TransactionControllerIntegrationTest extends AbstractIntegrationTest {
     private UUID extractId(MvcResult result) throws Exception {
         JsonNode node = objectMapper.readTree(result.getResponse().getContentAsString());
         return UUID.fromString(node.get("id").asText());
+    }
+
+    private String newKey() {
+        return "key-" + UUID.randomUUID();
     }
 }

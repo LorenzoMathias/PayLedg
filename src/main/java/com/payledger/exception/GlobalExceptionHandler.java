@@ -11,6 +11,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.ErrorResponseException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -121,6 +122,39 @@ public class GlobalExceptionHandler {
                 HttpStatus.UNPROCESSABLE_ENTITY,
                 "idempotency-conflict",
                 "Idempotency Conflict",
+                ex.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(MissingIdempotencyKeyException.class)
+    public ProblemDetail handleMissingIdempotencyKey(MissingIdempotencyKeyException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "missing-idempotency-key",
+                "Missing Idempotency-Key Header",
+                ex.getMessage(),
+                request
+        );
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException.class)
+    public ProblemDetail handleMissingRequestHeader(MissingRequestHeaderException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "missing-request-header",
+                "Missing Required Header",
+                "Required header '" + ex.getHeaderName() + "' is missing.",
+                request
+        );
+    }
+
+    @ExceptionHandler(InvalidDateRangeException.class)
+    public ProblemDetail handleInvalidDateRange(InvalidDateRangeException ex, HttpServletRequest request) {
+        return buildProblemDetail(
+                HttpStatus.BAD_REQUEST,
+                "invalid-date-range",
+                "Invalid Date Range",
                 ex.getMessage(),
                 request
         );

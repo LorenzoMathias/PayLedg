@@ -1,4 +1,4 @@
-# PayLedger
+# PayLedg
 
 API REST de carteira digital e transferências feita com Java 21, Spring Boot 3.5 e PostgreSQL 16.
 
